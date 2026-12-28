@@ -1,0 +1,17 @@
+# dependencies
+node_modules
+
+# next.js
+.next
+next-env.d.ts
+
+# environment & secrets
+.env
+
+# database
+db/dev.db
+db/dev.db-journal
+dev.db
+
+# logs
+*.log
