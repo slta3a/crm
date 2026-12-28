@@ -1,0 +1,283 @@
+// Insent CRM 2026 — Prisma schema
+// PostgreSQL-portable by design: cuid string ids + tenant_id columns everywhere,
+// no database-specific types (SQLite in MVP, PostgreSQL in production).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("INSENT_DB_URL")
+}
+
+model Tenant {
+  id                    String    @id @default(cuid())
+  name                  String
+  plan                  String    @default("trial") // trial | basic | standard | enterprise
+  trialEndsAt           DateTime?
+  paidUntil             DateTime?
+  importExportUsed      Int       @default(0)
+  firstTimeDiscountUsed Boolean   @default(false)
+  locale                String    @default("ar")
+  brandingLogo          String?
+  spaceUsedMb           Float     @default(0)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([plan])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  role         String // SUPER_ADMIN | MANAGER | SALES
+  managerId    String?
+  whatsappLink String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, role])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tenantId  String?
+  tokenHash String
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([tokenHash])
+  @@index([userId])
+}
+
+model Lead {
+  id              String    @id @default(cuid())
+  tenantId        String
+  name            String
+  phone           String
+  source          String    @default("يدوي")
+  status          String    @default("جديد")
+  sentiment       String    @default("جديد")
+  budget          Int?
+  projectId       String?
+  assignedTo      String?
+  notes           String?
+  interactions    Int       @default(0)
+  responseMinutes Int?
+  lastContactAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@index([tenantId, source])
+  @@index([tenantId, assignedTo])
+}
+
+model Task {
+  id         String    @id @default(cuid())
+  tenantId   String
+  title      String
+  leadId     String?
+  assigneeId String?
+  dueAt      DateTime
+  done       Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, dueAt])
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  tenantId  String
+  title    String
+  type      String // معاينة | متابعة | تذكير
+  leadId    String?
+  at        DateTime
+  notes     String?
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, at])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  location    String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  tenantId  String
+  projectId String
+  code      String
+  type      String // شقة | فيلا | دوبلكس | مكتب | محل
+  price     Int
+  area      Int?
+  status    String   @default("متاح") // متاح | محجوز | مباع
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, projectId])
+}
+
+model Campaign {
+  id         String   @id @default(cuid())
+  tenantId   String
+  channel    String // meta | instagram | tiktok | whatsapp
+  name       String
+  clicks     Int      @default(0)
+  leadsCount Int      @default(0)
+  costEgp    Float    @default(0)
+  isMock     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId, channel])
+}
+
+model AutomationSettings {
+  id                 String   @id @default(cuid())
+  tenantId           String   @unique
+  autoDistribute     Boolean  @default(true)
+  distributionTime   String   @default("09:00")
+  quotaPerUser       Int      @default(10)
+  slaHours           Int      @default(24)
+  redistributeHours  Int      @default(48)
+  rules              String   @default("{}") // JSON: project/budget routing rules
+  whatsappTemplates  String   @default("[]") // JSON array of templates
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Goal {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String? // null = team goal
+  scope       String   @default("individual") // individual | team
+  type        String // calls | viewings | sales
+  target      Int
+  periodStart DateTime
+  periodEnd   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model CallLog {
+  id            String   @id @default(cuid())
+  tenantId      String
+  leadId        String?
+  userId        String?
+  durationSec   Int?
+  transcript    String
+  objectionTags String   @default("[]") // JSON array e.g. ["السعر","المقدم","الموقع","فترة السداد"]
+  summary       String?
+  isMock        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String?
+  actorId   String?
+  actorName String
+  action    String
+  entity    String
+  entityId  String?
+  before    String?
+  after     String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model Invoice {
+  id          String   @id @default(cuid())
+  tenantId    String
+  number      String
+  amountEgp   Float
+  description String
+  status      String   @default("paid") // paid | pending
+  issuedAt    DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model PaymentRequest {
+  id         String   @id @default(cuid())
+  tenantId   String
+  plan       String
+  months     Int
+  usersCount Int
+  amountEgp  Float
+  refNumber  String
+  receiptData String? // data URL (sample receipt)
+  note       String?
+  status     String   @default("pending") // pending | confirmed | rejected
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model ContactSubmission {
+  id          String   @id @default(cuid())
+  name        String?
+  email       String
+  phone       String
+  company     String?
+  field       String?
+  employees   String?
+  message     String?
+  emailStatus String   @default("queued_mock") // stubbed email job status
+  createdAt   DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String?
+  subject   String
+  body      String
+  status    String   @default("new") // new | in_progress | closed
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model MockMessage {
+  id        String   @id @default(cuid())
+  tenantId  String
+  channel   String // whatsapp | email
+  toName    String
+  body      String
+  status    String   @default("mock")
+  createdAt DateTime @default(now())
+}
